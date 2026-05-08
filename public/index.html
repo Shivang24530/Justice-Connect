@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>JusticeConnect</title>
+<style>
+/* ── Reset & Tokens ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:          #09090b;
+  --surface-1:   #111113;
+  --surface-2:   #18181b;
+  --surface-3:   #27272a;
+  --border:      #27272a;
+  --border-soft: #1f1f22;
+  --accent:      #2563eb;
+  --accent-dim:  rgba(37,99,235,.12);
+  --accent-lt:   #3b82f6;
+  --green:       #22c55e;
+  --green-dim:   rgba(34,197,94,.12);
+  --yellow:      #eab308;
+  --yellow-dim:  rgba(234,179,8,.12);
+  --red:         #ef4444;
+  --red-dim:     rgba(239,68,68,.12);
+  --text-1:      #fafafa;
+  --text-2:      #a1a1aa;
+  --text-3:      #71717a;
+  --radius-sm:   6px;
+  --radius-md:   10px;
+  --radius-lg:   14px;
+  --shadow:      0 1px 3px rgba(0,0,0,.4), 0 1px 2px rgba(0,0,0,.3);
+  --shadow-lg:   0 10px 40px rgba(0,0,0,.5);
+  font-size: 14px;
+}
+html, body { height: 100%; background: var(--bg); color: var(--text-1); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.5; }
+
+/* ── Scrollbar ──────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+
+/* ── Auth Screen ────────────────────────────────────────────────────────────── */
+#auth-screen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(37,99,235,.15) 0%, transparent 70%);
+}
+.auth-box {
+  width: 420px; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 40px; box-shadow: var(--shadow-lg);
+}
+.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+.brand-mark {
+  width: 40px; height: 40px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent) 0%, #7c3aed 100%);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.brand-mark svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2; }
+.brand-name { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+.brand-tag { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+.auth-tabs { display: flex; gap: 2px; background: var(--surface-2); border-radius: var(--radius-sm); padding: 3px; margin-bottom: 28px; }
+.auth-tab {
+  flex: 1; padding: 7px; text-align: center; cursor: pointer; font-size: 13px; font-weight: 500;
+  border-radius: 4px; color: var(--text-2); transition: all .15s;
+}
+.auth-tab.active { background: var(--surface-3); color: var(--text-1); }
+.auth-form { display: flex; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; font-weight: 500; color: var(--text-2); }
+.field input, .field select {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text-1); padding: 9px 12px; font-size: 13px; outline: none;
+  transition: border-color .15s; font-family: inherit;
+}
+.field input:focus, .field select:focus { border-color: var(--accent); }
+.field input::placeholder { color: var(--text-3); }
+.role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.role-opt {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; padding: 14px 8px; background: var(--surface-2); border: 2px solid var(--border);
+  border-radius: var(--radius-md); cursor: pointer; transition: all .15s;
+}
+.role-opt:hover { border-color: var(--surface-3); }
+.role-opt.selected { border-color: var(--accent); background: var(--accent-dim); }
+.role-opt input { display: none; }
+.role-opt .role-icon { width: 28px; height: 28px; }
+.role-opt .role-name { font-size: 12px; font-weight: 600; }
+.role-opt .role-desc { font-size: 10px; color: var(--text-3); }
+.btn-primary {
+  width: 100%; padding: 11px; background: var(--accent); color: #fff; border: none;
+  border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: background .15s; margin-top: 4px;
+}
+.btn-primary:hover { background: var(--accent-lt); }
+.btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+.auth-error { background: var(--red-dim); border: 1px solid rgba(239,68,68,.3); border-radius: var(--radius-sm); padding: 10px 14px; color: var(--red); font-size: 13px; display: none; }
+.auth-error.show { display: block; }
+
+/* ── App Shell ──────────────────────────────────────────────────────────────── */
+#app-shell { height: 100vh; display: none; flex-direction: column; }
+#app-shell.visible { display: flex; }
+
+/* ── Top Bar ────────────────────────────────────────────────────────────────── */
+.topbar {
+  height: 56px; background: var(--surface-1); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 20px; gap: 16px; position: sticky; top: 0; z-index: 200; flex-shrink: 0;
+}
+.topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+.topbar-mark { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), #7c3aed); display: grid; place-items: center; }
+.topbar-mark svg { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2.2; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.notif-btn {
+  position: relative; width: 34px; height: 34px; background: none; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); cursor: pointer; display: grid; place-items: center; transition: border-color .15s;
+}
+.notif-btn:hover { border-color: var(--accent); }
+.notif-btn svg { width: 16px; height: 16px; stroke: var(--text-2); fill: none; stroke-width: 2; }
+.notif-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; background: var(--red); border-radius: 50%; border: 1px solid var(--surface-1); display: none; }
+.notif-dot.show { display: block; }
+.user-chip {
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 20px; cursor: pointer;
+}
+.avatar { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #7c3aed); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.user-name { font-size: 12px; font-weight: 500; }
+.role-badge {
+  font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 10px; text-transform: uppercase; letter-spacing: .4px;
+}
+.role-badge.survivor { background: var(--green-dim); color: var(--green); }
+.role-badge.police   { background: var(--accent-dim); color: var(--accent-lt); }
+.role-badge.lawyer   { background: var(--yellow-dim); color: var(--yellow); }
+.role-badge.ngo      { background: rgba(168,85,247,.15); color: #c084fc; }
+.logout-btn { font-size: 12px; color: var(--text-3); background: none; border: none; cursor: pointer; padding: 4px 8px; }
+.logout-btn:hover { color: var(--red); }
+
+/* ── Notification Dropdown ──────────────────────────────────────────────────── */
+.notif-panel {
+  position: absolute; top: 54px; right: 16px; width: 340px; background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+  display: none; z-index: 300; max-height: 400px; overflow-y: auto;
+}
+.notif-panel.open { display: block; }
+.notif-header { padding: 14px 16px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; }
+.notif-item { padding: 12px 16px; border-bottom: 1px solid var(--border-soft); font-size: 12px; cursor: pointer; transition: background .1s; }
+.notif-item:hover { background: var(--surface-2); }
+.notif-item.unread { border-left: 3px solid var(--accent); }
+.notif-item .notif-time { color: var(--text-3); font-size: 11px; margin-top: 4px; }
+.notif-empty { padding: 24px; text-align: center; color: var(--text-3); font-size: 13px; }
+
+/* ── Layout ─────────────────────────────────────────────────────────────────── */
+.shell-body { display: flex; flex: 1; overflow: hidden; }
+.sidebar {
+  width: 220px; flex-shrink: 0; background: var(--surface-1); border-right: 1px solid var(--border);
+  padding: 16px 0; overflow-y: auto;
+}
+.sidebar-section { margin-bottom: 8px; }
+.sidebar-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--text-3); padding: 8px 16px 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 16px; margin: 1px 8px;
+  border-radius: var(--radius-sm); cursor: pointer; color: var(--text-2); font-size: 13px; font-weight: 500;
+  transition: all .15s;
+}
+.nav-item:hover { background: var(--surface-2); color: var(--text-1); }
+.nav-item.active { background: var(--accent-dim); color: var(--accent-lt); }
+.nav-item svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
+
+/* ── Main Content ───────────────────────────────────────────────────────────── */
+main { flex: 1; overflow-y: auto; padding: 28px 32px; }
+.page { display: none; }
+.page.active { display: block; }
+.page-hd { margin-bottom: 24px; }
+.page-hd h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.page-hd p  { color: var(--text-2); font-size: 13px; margin-top: 4px; }
+.page-hd-row { display: flex; align-items: flex-start; justify-content: space-between; }
+
+/* ── Stat Grid ──────────────────────────────────────────────────────────────── */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 24px; }
+.stat-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px 20px; }
+.stat-card .stat-label { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+.stat-card .stat-value { font-size: 28px; font-weight: 700; line-height: 1; }
+.stat-card .stat-sub { font-size: 11px; color: var(--text-3); margin-top: 6px; }
+.stat-card.accent .stat-value { color: var(--accent-lt); }
+.stat-card.green  .stat-value { color: var(--green); }
+.stat-card.yellow .stat-value { color: var(--yellow); }
+.stat-card.red    .stat-value { color: var(--red); }
+
+/* ── Card ───────────────────────────────────────────────────────────────────── */
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-md); margin-bottom: 16px; }
+.card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.card-header h3 { font-size: 14px; font-weight: 600; }
+.card-body { padding: 20px; }
+
+/* ── Table ──────────────────────────────────────────────────────────────────── */
+.table-wrap { overflow-x: auto; border-radius: var(--radius-md); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead tr { border-bottom: 1px solid var(--border); }
+th { padding: 11px 16px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--text-3); }
+td { padding: 13px 16px; border-bottom: 1px solid var(--border-soft); color: var(--text-2); }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surface-2); color: var(--text-1); }
+.td-mono { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; }
+
+/* ── Status Badges ──────────────────────────────────────────────────────────── */
+.status {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 20px;
+  text-transform: uppercase; letter-spacing: .3px; white-space: nowrap;
+}
+.status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; }
+.status.pending     { background: var(--yellow-dim); color: var(--yellow); }
+.status.pending::before { background: var(--yellow); }
+.status.investigating { background: var(--accent-dim); color: var(--accent-lt); }
+.status.investigating::before { background: var(--accent-lt); }
+.status.resolved    { background: var(--green-dim); color: var(--green); }
+.status.resolved::before { background: var(--green); }
+
+/* ── Progress Bar ───────────────────────────────────────────────────────────── */
+.prog-wrap { display: flex; align-items: center; gap: 10px; }
+.prog-bar { flex: 1; height: 5px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
+.prog-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s; }
+.prog-fill.full { background: var(--green); }
+.prog-pct { font-size: 11px; color: var(--text-3); min-width: 30px; text-align: right; }
+
+/* ── Trust Score ────────────────────────────────────────────────────────────── */
+.trust { font-size: 12px; font-weight: 600; }
+.trust.high  { color: var(--green); }
+.trust.mid   { color: var(--yellow); }
+.trust.low   { color: var(--red); }
+
+/* ── Buttons ────────────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
+  border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer;
+  border: none; transition: all .15s; white-space: nowrap;
+}
+.btn-sm { padding: 5px 11px; font-size: 12px; }
+.btn-accent { background: var(--accent); color: #fff; }
+.btn-accent:hover { background: var(--accent-lt); }
+.btn-outline { background: none; border: 1px solid var(--border); color: var(--text-2); }
+.btn-outline:hover { border-color: var(--accent); color: var(--text-1); }
+.btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,.3); }
+.btn-danger:hover { background: var(--red); color: #fff; }
+.btn-ghost { background: none; border: none; color: var(--text-3); padding: 5px 8px; font-size: 12px; }
+.btn-ghost:hover { color: var(--text-1); }
+.btn:disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+.btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+/* ── Filters Row ────────────────────────────────────────────────────────────── */
+.filters { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.filter-select {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text-1); padding: 7px 12px; font-size: 13px; cursor: pointer; outline: none;
+}
+.search-input {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text-1); padding: 7px 12px; font-size: 13px; outline: none; flex: 1; min-width: 200px;
+}
+.search-input:focus { border-color: var(--accent); }
+.search-input::placeholder { color: var(--text-3); }
+
+/* ── Modal ──────────────────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 500;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  width: 100%; max-width: 520px; box-shadow: var(--shadow-lg); animation: modal-in .2s;
+}
+@keyframes modal-in { from { opacity: 0; transform: scale(.97) translateY(8px); } to { opacity: 1; transform: none; } }
+.modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.modal-header h3 { font-size: 15px; font-weight: 700; }
+.modal-close { background: none; border: none; cursor: pointer; color: var(--text-3); padding: 4px; }
+.modal-close:hover { color: var(--text-1); }
+.modal-close svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
+.modal-body { padding: 24px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+.mfield { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.mfield label { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .4px; }
+.mfield input, .mfield select, .mfield textarea {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text-1); padding: 9px 12px; font-size: 13px; outline: none; font-family: inherit;
+  transition: border-color .15s;
+}
+.mfield input:focus, .mfield select:focus, .mfield textarea:focus { border-color: var(--accent); }
+.mfield textarea { resize: vertical; min-height: 80px; }
+.mfield input::placeholder, .mfield textarea::placeholder { color: var(--text-3); }
+.checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.checkbox-row input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+/* ── Alert / Toast ──────────────────────────────────────────────────────────── */
+.alert { padding: 12px 16px; border-radius: var(--radius-sm); font-size: 13px; margin-bottom: 14px; }
+.alert.success { background: var(--green-dim); border: 1px solid rgba(34,197,94,.3); color: var(--green); }
+.alert.error   { background: var(--red-dim); border: 1px solid rgba(239,68,68,.3); color: var(--red); }
+.alert.info    { background: var(--accent-dim); border: 1px solid rgba(37,99,235,.3); color: var(--accent-lt); }
+.alert.warn    { background: var(--yellow-dim); border: 1px solid rgba(234,179,8,.3); color: var(--yellow); }
+
+.toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: 12px 18px; font-size: 13px; box-shadow: var(--shadow-lg); min-width: 260px;
+  display: flex; align-items: center; gap: 10px; animation: toast-in .25s;
+  transition: opacity .25s, transform .25s;
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.toast.out { opacity: 0; transform: translateY(8px); }
+.toast-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.toast.success .toast-dot { background: var(--green); }
+.toast.error   .toast-dot { background: var(--red); }
+.toast.info    .toast-dot { background: var(--accent-lt); }
+
+/* ── Case Detail Panel ──────────────────────────────────────────────────────── */
+.detail-panel {
+  position: fixed; right: 0; top: 56px; bottom: 0; width: 480px; background: var(--surface-1);
+  border-left: 1px solid var(--border); z-index: 150; transform: translateX(100%);
+  transition: transform .25s cubic-bezier(.4,0,.2,1); overflow-y: auto;
+}
+.detail-panel.open { transform: translateX(0); }
+.detail-hd { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+.detail-hd h3 { font-size: 15px; font-weight: 700; }
+.detail-hd .close-panel { margin-left: auto; }
+.detail-section { padding: 20px 24px; border-bottom: 1px solid var(--border-soft); }
+.detail-section h4 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--text-3); margin-bottom: 14px; }
+.kv-row { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 10px; font-size: 13px; }
+.kv-label { color: var(--text-3); flex-shrink: 0; }
+.kv-value { color: var(--text-1); font-weight: 500; text-align: right; }
+
+/* ── Timeline ───────────────────────────────────────────────────────────────── */
+.timeline { display: flex; flex-direction: column; }
+.tl-item { display: flex; gap: 14px; padding-bottom: 20px; position: relative; }
+.tl-item:last-child { padding-bottom: 0; }
+.tl-item:not(:last-child)::before {
+  content: ''; position: absolute; left: 7px; top: 22px; width: 1px;
+  bottom: 0; background: var(--border);
+}
+.tl-dot { width: 15px; height: 15px; border-radius: 50%; background: var(--surface-3); border: 2px solid var(--border); flex-shrink: 0; margin-top: 3px; }
+.tl-dot.green  { background: var(--green); border-color: var(--green); }
+.tl-dot.blue   { background: var(--accent); border-color: var(--accent); }
+.tl-dot.yellow { background: var(--yellow); border-color: var(--yellow); }
+.tl-dot.red    { background: var(--red); border-color: var(--red); }
+.tl-content .tl-action { font-size: 13px; font-weight: 600; }
+.tl-content .tl-note { font-size: 12px; color: var(--text-2); margin-top: 3px; }
+.tl-content .tl-meta { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+
+/* ── File Upload Zone ───────────────────────────────────────────────────────── */
+.drop-zone {
+  border: 2px dashed var(--border); border-radius: var(--radius-md); padding: 28px;
+  text-align: center; cursor: pointer; transition: border-color .15s;
+}
+.drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: var(--accent-dim); }
+.drop-zone p { color: var(--text-3); font-size: 13px; margin-top: 8px; }
+.drop-zone strong { color: var(--text-2); }
+
+/* ── Transaction Demo Section ───────────────────────────────────────────────── */
+.txn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+.txn-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; }
+.txn-card h4 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.txn-card p { font-size: 12px; color: var(--text-3); margin-bottom: 14px; }
+.txn-result { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font-family: 'SF Mono', monospace; font-size: 11px; color: var(--text-2); min-height: 60px; white-space: pre-wrap; display: none; margin-top: 10px; }
+.txn-result.show { display: block; }
+
+/* ── Audit Table Highlights ─────────────────────────────────────────────────── */
+.row-warn td { background: rgba(234,179,8,.04); }
+.row-danger td { background: rgba(239,68,68,.05); }
+
+/* ── Empty State ────────────────────────────────────────────────────────────── */
+.empty-state { text-align: center; padding: 48px 20px; color: var(--text-3); }
+.empty-state svg { width: 40px; height: 40px; stroke: var(--surface-3); fill: none; stroke-width: 1.5; margin: 0 auto 14px; display: block; }
+.empty-state h4 { font-size: 14px; color: var(--text-2); margin-bottom: 6px; }
+
+/* ── Responsive ─────────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .sidebar { display: none; }
+  main { padding: 20px; }
+  .txn-grid { grid-template-columns: 1fr; }
+  .detail-panel { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Auth Screen ──────────────────────────────────────────────────────────── -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24"><path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7l-9-5z"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">JusticeConnect</div>
+        <div class="brand-tag">Case Management Platform</div>
+      </div>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tab-login" onclick="switchTab('login')">Sign In</div>
+      <div class="auth-tab" id="tab-signup" onclick="switchTab('signup')">Create Account</div>
+    </div>
+    <div id="auth-err" class="auth-error"></div>
+
+    <!-- Login Form -->
+    <div id="form-login" class="auth-form">
+      <div class="field"><label>Email Address</label><input id="l-email" type="email" placeholder="you@example.com"/></div>
+      <div class="field"><label>Password</label><input id="l-pass" type="password" placeholder="Your password"/></div>
+      <button class="btn-primary" onclick="doLogin()">Sign In</button>
+      <div style="text-align:center;margin-top:8px">
+        <span style="font-size:12px;color:var(--text-3)">No account? </span>
+        <span style="font-size:12px;color:var(--accent-lt);cursor:pointer" onclick="switchTab('signup')">Create one</span>
+      </div>
+    </div>
+
+    <!-- Signup Form -->
+    <div id="form-signup" class="auth-form" style="display:none">
+      <div class="field"><label>Full Name</label><input id="s-name" type="text" placeholder="Your full name"/></div>
+      <div class="field"><label>Email Address</label><input id="s-email" type="email" placeholder="you@example.com"/></div>
+      <div class="field"><label>Password</label><input id="s-pass" type="password" placeholder="Min 6 characters"/></div>
+      <div class="field">
+        <label>Your Role</label>
+        <div class="role-grid">
+          <label class="role-opt" id="opt-survivor" onclick="selectRole('survivor')">
+            <input type="radio" name="role" value="survivor"/>
+            <svg class="role-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span class="role-name">Survivor</span>
+            <span class="role-desc">File and track cases</span>
+          </label>
+          <label class="role-opt" id="opt-police" onclick="selectRole('police')">
+            <input type="radio" name="role" value="police"/>
+            <svg class="role-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7l-9-5z"/></svg>
+            <span class="role-name">Police</span>
+            <span class="role-desc">Investigate cases</span>
+          </label>
+          <label class="role-opt" id="opt-lawyer" onclick="selectRole('lawyer')">
+            <input type="radio" name="role" value="lawyer"/>
+            <svg class="role-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
+            <span class="role-name">Lawyer</span>
+            <span class="role-desc">Legal consultations</span>
+          </label>
+          <label class="role-opt" id="opt-ngo" onclick="selectRole('ngo')">
+            <input type="radio" name="role" value="ngo"/>
+            <svg class="role-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span class="role-name">NGO Admin</span>
+            <span class="role-desc">Monitor and audit</span>
+          </label>
+        </div>
+      </div>
+      <div id="extra-badge" class="field" style="display:none"><label>Badge Number</label><input id="s-badge" type="text" placeholder="e.g. 5001"/></div>
+      <div id="extra-bar" class="field" style="display:none"><label>Bar Number (optional)</label><input id="s-bar" type="text" placeholder="Bar council number"/></div>
+      <div id="extra-ngo" class="field" style="display:none"><label>Organization Name</label><input id="s-ngo" type="text" placeholder="NGO or Organization name"/></div>
+      <button class="btn-primary" onclick="doRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── App Shell ─────────────────────────────────────────────────────────────── -->
+<div id="app-shell">
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-mark">
+        <svg viewBox="0 0 24 24"><path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7l-9-5z"/></svg>
+      </div>
+      JusticeConnect
+    </div>
+    <div class="topbar-right">
+      <div style="position:relative">
+        <button class="notif-btn" id="notif-toggle" onclick="toggleNotifPanel()">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="notif-dot" id="notif-dot"></span>
+        </button>
+        <div class="notif-panel" id="notif-panel">
+          <div class="notif-header">Notifications</div>
+          <div id="notif-list"><div class="notif-empty">No notifications</div></div>
+        </div>
+      </div>
+      <div class="user-chip">
+        <div class="avatar" id="topbar-avatar">U</div>
+        <span class="user-name" id="topbar-name">User</span>
+        <span class="role-badge" id="topbar-role">role</span>
+      </div>
+      <button class="logout-btn" onclick="logout()">Sign out</button>
+    </div>
+  </header>
+
+  <div class="shell-body">
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+      <!-- Built dynamically per role -->
+    </nav>
+
+    <!-- Main pages -->
+    <main id="main-content">
+
+      <!-- Dashboard -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-hd page-hd-row">
+          <div><h1>Dashboard</h1><p id="dash-sub">Overview of your cases</p></div>
+          <button class="btn btn-accent" id="dash-file-btn" onclick="openModal('modal-file-case')" style="display:none">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            File New Case
+          </button>
+        </div>
+        <div class="stat-grid" id="stat-grid"></div>
+        <div id="dash-extra"></div>
+      </div>
+
+      <!-- Cases -->
+      <div class="page" id="page-cases">
+        <div class="page-hd page-hd-row">
+          <div><h1>Cases</h1><p>Manage and review case records</p></div>
+          <button class="btn btn-accent" id="cases-file-btn" onclick="openModal('modal-file-case')" style="display:none">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            File New Case
+          </button>
+        </div>
+        <div class="filters">
+          <input class="search-input" type="text" placeholder="Search by case ID or location..." id="case-search" oninput="filterCases()"/>
+          <select class="filter-select" id="case-status-filter" onchange="filterCases()">
+            <option value="">All Statuses</option>
+            <option value="Pending Action">Pending</option>
+            <option value="Under Investigation">Investigating</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table id="cases-table">
+              <thead><tr>
+                <th>Case ID</th><th>Status</th><th>Location</th><th>Progress</th><th>Officer</th><th>Trust</th><th>Actions</th>
+              </tr></thead>
+              <tbody id="cases-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytics (NGO / Lawyer) -->
+      <div class="page" id="page-analytics">
+        <div class="page-hd"><h1>Analytics</h1><p>System-wide case statistics and patterns</p></div>
+        <div class="stat-grid" id="analytics-stats"></div>
+        <div id="analytics-extra"></div>
+      </div>
+
+      <!-- Audit (NGO) -->
+      <div class="page" id="page-audit">
+        <div class="page-hd"><h1>Audit Report</h1><p>Identify unassigned, stalled, and high-risk cases</p></div>
+        <div id="audit-content"></div>
+      </div>
+
+      <!-- Transactions -->
+      <div class="page" id="page-transactions">
+        <div class="page-hd"><h1>Transaction Monitor</h1><p>Live transaction execution with ACID guarantees</p></div>
+        <div class="alert info">All transactions here execute on real data — commits and rollbacks affect the live database.</div>
+        <div class="txn-grid">
+          <!-- T1 -->
+          <div class="txn-card">
+            <h4>T1: Case Assignment (COMMIT)</h4>
+            <p>Assign officer to case atomically — both inserts or neither.</p>
+            <div class="mfield"><label>Case ID</label><input id="t1-case" type="number" placeholder="Case ID"/></div>
+            <div class="mfield"><label>Badge Number</label><input id="t1-badge" type="text" placeholder="Officer badge"/></div>
+            <button class="btn btn-accent btn-sm" onclick="txnAssign()">Execute</button>
+            <div class="txn-result" id="t1-result"></div>
+          </div>
+          <!-- T2 -->
+          <div class="txn-card">
+            <h4>T2: Flag Spam + Trigger (COMMIT)</h4>
+            <p>Flag a case inside a transaction — trigger fires and trust score updates within txn.</p>
+            <div class="mfield"><label>Case ID</label><input id="t2-case" type="number" placeholder="Case ID"/></div>
+            <div class="mfield"><label>Reason</label><input id="t2-reason" type="text" placeholder="Reason"/></div>
+            <button class="btn btn-danger btn-sm" onclick="txnFlag()">Flag + Commit</button>
+            <div class="txn-result" id="t2-result"></div>
+          </div>
+          <!-- T3 -->
+          <div class="txn-card">
+            <h4>T3: ROLLBACK Demo</h4>
+            <p>Update a case to Resolved inside transaction, then intentionally roll back — state reverts.</p>
+            <div class="mfield"><label>Case ID</label><input id="t3-case" type="number" placeholder="Case ID"/></div>
+            <button class="btn btn-outline btn-sm" onclick="txnRollback()">Start + Rollback</button>
+            <div class="txn-result" id="t3-result"></div>
+          </div>
+          <!-- T4 -->
+          <div class="txn-card">
+            <h4>T4: Concurrency (FOR UPDATE)</h4>
+            <p>Two concurrent updates — without lock causes lost update; with lock serializes correctly.</p>
+            <div class="mfield"><label>Case ID</label><input id="t4-case" type="number" placeholder="Case ID"/></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-outline btn-sm" onclick="txnConflict('unlocked')">Without Lock</button>
+              <button class="btn btn-accent btn-sm"  onclick="txnConflict('locked')">With FOR UPDATE</button>
+            </div>
+            <div class="txn-result" id="t4-result"></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ── Case Detail Panel ──────────────────────────────────────────────────────── -->
+<div class="detail-panel" id="detail-panel">
+  <div class="detail-hd">
+    <h3 id="detail-title">Case Detail</h3>
+    <button class="btn btn-ghost close-panel" onclick="closePanel()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div id="detail-body"></div>
+</div>
+
+<!-- ── Modals ─────────────────────────────────────────────────────────────────── -->
+<!-- File Case -->
+<div class="modal-overlay" id="modal-file-case">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>File New Case</h3>
+      <button class="modal-close" onclick="closeModal('modal-file-case')"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div id="file-alert"></div>
+      <div class="mfield"><label>Incident Location</label><input id="fc-location" type="text" placeholder="e.g. North Delhi, Sector 14"/></div>
+      <label class="checkbox-row" style="margin-bottom:14px"><input type="checkbox" id="fc-anon"/> File anonymously (your identity will be hidden)</label>
+      <div class="alert warn">Your trust score must be greater than 0 to file a case. Repeated spam flags will block filing.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-file-case')">Cancel</button>
+      <button class="btn btn-accent" onclick="submitFileCase()">File Case</button>
+    </div>
+  </div>
+</div>
+
+<!-- Assign Officer -->
+<div class="modal-overlay" id="modal-assign">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Assign Officer</h3>
+      <button class="modal-close" onclick="closeModal('modal-assign')"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div id="assign-alert"></div>
+      <div class="mfield"><label>Case ID</label><input id="assign-case-id" type="text" readonly style="background:var(--bg)"/></div>
+      <div class="mfield">
+        <label>Select Officer</label>
+        <select id="assign-officer-sel">
+          <option value="">Loading officers...</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-assign')">Cancel</button>
+      <button class="btn btn-accent" onclick="submitAssign()">Assign</button>
+    </div>
+  </div>
+</div>
+
+<!-- Update Status -->
+<div class="modal-overlay" id="modal-update">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Update Case Status</h3>
+      <button class="modal-close" onclick="closeModal('modal-update')"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div id="update-alert"></div>
+      <div class="mfield"><label>Case ID</label><input id="update-case-id" type="text" readonly style="background:var(--bg)"/></div>
+      <div class="mfield">
+        <label>New Status</label>
+        <select id="update-status-sel">
+          <option value="Under Investigation">Under Investigation</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+      </div>
+      <div class="mfield"><label>Progress % (0-100)</label><input id="update-progress" type="number" min="0" max="100" placeholder="e.g. 65"/></div>
+      <div class="mfield"><label>Officer Note</label><textarea id="update-note" placeholder="Investigation notes..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-update')">Cancel</button>
+      <button class="btn btn-accent" onclick="submitUpdate()">Update</button>
+    </div>
+  </div>
+</div>
+
+<!-- Flag Case -->
+<div class="modal-overlay" id="modal-flag">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Flag as Spam</h3>
+      <button class="modal-close" onclick="closeModal('modal-flag')"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div id="flag-alert"></div>
+      <div class="alert warn">This will trigger a trust score deduction on the survivor's account (DB trigger fires automatically).</div>
+      <div class="mfield"><label>Case ID</label><input id="flag-case-id" type="text" readonly style="background:var(--bg)"/></div>
+      <div class="mfield"><label>Reason</label><textarea id="flag-reason" placeholder="Describe why this case appears to be spam..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-flag')">Cancel</button>
+      <button class="btn btn-danger" onclick="submitFlag()">Flag Case</button>
+    </div>
+  </div>
+</div>
+
+<!-- Upload Evidence -->
+<div class="modal-overlay" id="modal-evidence">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Upload Evidence</h3>
+      <button class="modal-close" onclick="closeModal('modal-evidence')"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div id="evidence-alert"></div>
+      <div class="mfield"><label>Case ID</label><input id="ev-case-id" type="text" readonly style="background:var(--bg)"/></div>
+      <div class="mfield"><label>Description</label><input id="ev-desc" type="text" placeholder="Brief description of evidence"/></div>
+      <div class="drop-zone" id="drop-zone" onclick="document.getElementById('ev-file').click()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:32px;height:32px;stroke:var(--text-3);margin:0 auto;display:block"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <p><strong>Click to select</strong> or drag and drop</p>
+        <p>JPG, PNG, PDF, DOCX up to 10MB</p>
+        <input type="file" id="ev-file" style="display:none" accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.mp4"/>
+      </div>
+      <div id="ev-file-name" style="font-size:12px;color:var(--green);margin-top:8px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-evidence')">Cancel</button>
+      <button class="btn btn-accent" onclick="submitEvidence()">Upload</button>
+    </div>
+  </div>
+</div>
+
+<!-- Consultation -->
+<div class="modal-overlay" id="modal-consult">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add Legal Consultation</h3>
+      <button class="modal-close" onclick="closeModal('modal-consult')"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div id="consult-alert"></div>
+      <div class="mfield"><label>Case ID</label><input id="consult-case-id" type="text" readonly style="background:var(--bg)"/></div>
+      <div class="mfield"><label>Consultation Remarks</label><textarea id="consult-remarks" rows="5" placeholder="Legal advice, findings, or recommendations..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-consult')">Cancel</button>
+      <button class="btn btn-accent" onclick="submitConsult()">Submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let token = null;
+let user  = null;
+let allCases = [];
+let currentCaseID = null;
+let selectedRole = null;
+
+// ── Auth utilities ────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+  document.getElementById('tab-signup').classList.toggle('active', tab === 'signup');
+  document.getElementById('form-login').style.display = tab === 'login' ? 'flex' : 'none';
+  document.getElementById('form-signup').style.display = tab === 'signup' ? 'flex' : 'none';
+  clearAuthErr();
+}
+
+function selectRole(role) {
+  selectedRole = role;
+  ['survivor','police','lawyer','ngo'].forEach(r => document.getElementById('opt-'+r).classList.toggle('selected', r === role));
+  document.getElementById('extra-badge').style.display = role === 'police' ? '' : 'none';
+  document.getElementById('extra-bar').style.display = role === 'lawyer' ? '' : 'none';
+  document.getElementById('extra-ngo').style.display = role === 'ngo' ? '' : 'none';
+}
+
+function clearAuthErr() { const e = document.getElementById('auth-err'); e.textContent=''; e.classList.remove('show'); }
+function showAuthErr(msg) { const e = document.getElementById('auth-err'); e.textContent=msg; e.classList.add('show'); }
+
+async function doLogin() {
+  clearAuthErr();
+  const email = document.getElementById('l-email').value.trim();
+  const password = document.getElementById('l-pass').value;
+  if (!email || !password) { showAuthErr('Email and password are required'); return; }
+  try {
+    const r = await api('/auth/login', 'POST', { email, password });
+    if (!r.success) { showAuthErr(r.msg); return; }
+    initSession(r.data);
+  } catch { showAuthErr('Server unreachable. Ensure the backend is running.'); }
+}
+
+async function doRegister() {
+  clearAuthErr();
+  const fullName = document.getElementById('s-name').value.trim();
+  const email = document.getElementById('s-email').value.trim();
+  const password = document.getElementById('s-pass').value;
+  const role = selectedRole;
+  if (!fullName || !email || !password || !role) { showAuthErr('All fields and a role are required'); return; }
+  if (password.length < 6) { showAuthErr('Password must be at least 6 characters'); return; }
+  const body = { fullName, email, password, role,
+    badgeNumber: document.getElementById('s-badge').value,
+    barNumber: document.getElementById('s-bar').value,
+    ngoName: document.getElementById('s-ngo').value };
+  try {
+    const r = await api('/auth/register', 'POST', body);
+    if (!r.success) { showAuthErr(r.msg); return; }
+    initSession(r.data);
+  } catch { showAuthErr('Server unreachable.'); }
+}
+
+function initSession(data) {
+  token = data.token;
+  user  = data;
+  localStorage.setItem('jc_token', token);
+  localStorage.setItem('jc_user', JSON.stringify(user));
+  bootApp();
+}
+
+function logout() {
+  token = null; user = null;
+  localStorage.removeItem('jc_token');
+  localStorage.removeItem('jc_user');
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('app-shell').classList.remove('visible');
+}
+
+// ── API helper ────────────────────────────────────────────────────────────────
+async function api(path, method = 'GET', body = null, formData = null) {
+  const opts = { method, headers: {} };
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  if (formData) { opts.body = formData; }
+  else if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const res = await fetch('/api' + path, opts);
+  return res.json();
+}
+
+// ── Boot app ──────────────────────────────────────────────────────────────────
+function bootApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-shell').classList.add('visible');
+
+  const av = document.getElementById('topbar-avatar');
+  av.textContent = (user.fullName || 'U').charAt(0).toUpperCase();
+  document.getElementById('topbar-name').textContent = user.fullName || 'User';
+  const rb = document.getElementById('topbar-role');
+  rb.textContent = user.role;
+  rb.className = 'role-badge ' + user.role;
+
+  buildSidebar();
+  loadNotifications();
+
+  // Show file case button for survivors
+  if (user.role === 'survivor') {
+    document.getElementById('dash-file-btn').style.display = 'flex';
+    document.getElementById('cases-file-btn').style.display = 'flex';
+  }
+
+  navigate('dashboard');
+}
+
+// ── Sidebar ───────────────────────────────────────────────────────────────────
+const NAV_ITEMS = {
+  survivor: [
+    { id: 'dashboard', label: 'Dashboard', icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' },
+    { id: 'cases', label: 'My Cases', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>' }
+  ],
+  police: [
+    { id: 'dashboard', label: 'Dashboard', icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' },
+    { id: 'cases', label: 'Assigned Cases', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' },
+    { id: 'transactions', label: 'Transactions', icon: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' }
+  ],
+  lawyer: [
+    { id: 'dashboard', label: 'Dashboard', icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' },
+    { id: 'cases', label: 'All Cases', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' },
+    { id: 'analytics', label: 'Analytics', icon: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>' }
+  ],
+  ngo: [
+    { id: 'dashboard', label: 'Dashboard', icon: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' },
+    { id: 'cases', label: 'All Cases', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' },
+    { id: 'analytics', label: 'Analytics', icon: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>' },
+    { id: 'audit', label: 'Audit Report', icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
+    { id: 'transactions', label: 'Transactions', icon: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' }
+  ]
+};
+
+function buildSidebar() {
+  const items = NAV_ITEMS[user.role] || [];
+  const sb = document.getElementById('sidebar');
+  sb.innerHTML = '<div class="sidebar-section"><div class="sidebar-label">Navigation</div>' +
+    items.map(i => `<div class="nav-item" id="nav-${i.id}" onclick="navigate('${i.id}')">
+      <svg viewBox="0 0 24 24">${i.icon}</svg>${i.label}</div>`).join('') +
+    '</div>';
+}
+
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const pg = document.getElementById('page-' + page);
+  const nav = document.getElementById('nav-' + page);
+  if (pg) pg.classList.add('active');
+  if (nav) nav.classList.add('active');
+  closePanel();
+
+  if (page === 'dashboard') loadDashboard();
+  else if (page === 'cases') loadCases();
+  else if (page === 'analytics') loadAnalytics();
+  else if (page === 'audit') loadAudit();
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  document.getElementById('stat-grid').innerHTML = '<div style="color:var(--text-3);font-size:13px">Loading...</div>';
+  try {
+    const r = await api('/analytics/dashboard');
+    if (!r.success) return;
+    const d = r.data;
+    const role = user.role;
+
+    let stats = '';
+    if (role === 'survivor') {
+      stats = `
+        <div class="stat-card"><div class="stat-label">Total Cases</div><div class="stat-value">${d.total||0}</div></div>
+        <div class="stat-card yellow"><div class="stat-label">Pending</div><div class="stat-value">${d.pending||0}</div></div>
+        <div class="stat-card accent"><div class="stat-label">Investigating</div><div class="stat-value">${d.investigating||0}</div></div>
+        <div class="stat-card green"><div class="stat-label">Resolved</div><div class="stat-value">${d.resolved||0}</div></div>
+        <div class="stat-card ${d.trustScore >= 60 ? 'green' : d.trustScore > 0 ? 'yellow' : 'red'}">
+          <div class="stat-label">Trust Score</div>
+          <div class="stat-value">${d.trustScore}</div>
+          <div class="stat-sub">out of 100</div>
+        </div>`;
+
+      let extra = '';
+      if (d.recentCases && d.recentCases.length) {
+        extra = `<div class="card"><div class="card-header"><h3>Recent Cases</h3></div><div class="table-wrap"><table>
+          <thead><tr><th>Case ID</th><th>Status</th><th>Location</th><th>Progress</th><th>Officer</th></tr></thead>
+          <tbody>${d.recentCases.map(c => `<tr>
+            <td class="td-mono">#${c.CaseID}</td>
+            <td>${statusBadge(c.Status)}</td>
+            <td>${c.Location}</td>
+            <td>${progressBar(c.Progress_Pct)}</td>
+            <td>${c.OfficerName}</td>
+          </tr>`).join('')}</tbody></table></div></div>`;
+      }
+      document.getElementById('dash-extra').innerHTML = extra;
+
+    } else if (role === 'police') {
+      stats = `
+        <div class="stat-card"><div class="stat-label">Assigned Cases</div><div class="stat-value">${d.total||0}</div></div>
+        <div class="stat-card yellow"><div class="stat-label">Pending</div><div class="stat-value">${d.pending||0}</div></div>
+        <div class="stat-card accent"><div class="stat-label">Investigating</div><div class="stat-value">${d.investigating||0}</div></div>
+        <div class="stat-card green"><div class="stat-label">Resolved</div><div class="stat-value">${d.resolved||0}</div></div>
+        <div class="stat-card red"><div class="stat-label">Flags Given</div><div class="stat-value">${d.flagsGiven||0}</div></div>`;
+
+      let extra = '';
+      if (d.recentCases && d.recentCases.length) {
+        extra = `<div class="card"><div class="card-header"><h3>Your Cases</h3></div><div class="table-wrap"><table>
+          <thead><tr><th>Case ID</th><th>Status</th><th>Location</th><th>Progress</th></tr></thead>
+          <tbody>${d.recentCases.map(c => `<tr>
+            <td class="td-mono">#${c.CaseID}</td>
+            <td>${statusBadge(c.Status)}</td>
+            <td>${c.Location}</td>
+            <td>${progressBar(c.Progress_Pct)}</td>
+          </tr>`).join('')}</tbody></table></div></div>`;
+      }
+      document.getElementById('dash-extra').innerHTML = extra;
+
+    } else {
+      // NGO / Lawyer
+      stats = `
+        <div class="stat-card"><div class="stat-label">Total Cases</div><div class="stat-value">${d.total||0}</div></div>
+        <div class="stat-card yellow"><div class="stat-label">Pending</div><div class="stat-value">${d.pending||0}</div></div>
+        <div class="stat-card accent"><div class="stat-label">Investigating</div><div class="stat-value">${d.investigating||0}</div></div>
+        <div class="stat-card green"><div class="stat-label">Resolved</div><div class="stat-value">${d.resolved||0}</div></div>
+        <div class="stat-card"><div class="stat-label">Survivors</div><div class="stat-value">${d.survivors||0}</div></div>
+        <div class="stat-card"><div class="stat-label">Officers</div><div class="stat-value">${d.officers||0}</div></div>
+        <div class="stat-card red"><div class="stat-label">Total Flags</div><div class="stat-value">${d.flags||0}</div></div>
+        <div class="stat-card ${(d.avgTrust||0)>=60?'green':(d.avgTrust||0)>0?'yellow':'red'}">
+          <div class="stat-label">Avg Trust Score</div><div class="stat-value">${d.avgTrust||0}</div></div>`;
+
+      let extra = '';
+      if (d.byLocation && d.byLocation.length) {
+        extra += `<div class="card"><div class="card-header"><h3>Cases by Location</h3></div><div class="card-body"><div class="table-wrap"><table>
+          <thead><tr><th>Location</th><th>Cases</th></tr></thead>
+          <tbody>${d.byLocation.map(r => `<tr><td>${r.Location}</td><td>${r.cnt}</td></tr>`).join('')}</tbody>
+          </table></div></div></div>`;
+      }
+      if (d.delayed && d.delayed.length) {
+        extra += `<div class="card"><div class="card-header"><h3>Attention Required — Stalled Cases</h3></div><div class="table-wrap"><table>
+          <thead><tr><th>Case ID</th><th>Location</th><th>Status</th><th>Progress</th><th>Officer</th></tr></thead>
+          <tbody>${d.delayed.map(c => `<tr class="row-warn">
+            <td class="td-mono">#${c.CaseID}</td><td>${c.Location}</td>
+            <td>${statusBadge(c.Status)}</td><td>${progressBar(c.Progress_Pct)}</td>
+            <td>${c.OfficerName}</td>
+          </tr>`).join('')}</tbody></table></div></div>`;
+      }
+      document.getElementById('dash-extra').innerHTML = extra;
+    }
+    document.getElementById('stat-grid').innerHTML = stats;
+  } catch(e) { document.getElementById('stat-grid').innerHTML = '<div class="alert error">Failed to load dashboard</div>'; }
+}
+
+// ── Cases List ────────────────────────────────────────────────────────────────
+async function loadCases() {
+  document.getElementById('cases-tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:32px">Loading...</td></tr>';
+  try {
+    const r = await api('/cases');
+    if (!r.success) { toast('Failed to load cases', 'error'); return; }
+    allCases = r.data;
+    renderCases(allCases);
+  } catch { toast('Server error loading cases', 'error'); }
+}
+
+function renderCases(cases) {
+  const role = user.role;
+  const tbody = document.getElementById('cases-tbody');
+  if (!cases.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <h4>No cases found</h4><p>No cases match the current filter.</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = cases.map(c => {
+    const actions = buildCaseActions(c, role);
+    return `<tr>
+      <td><span class="td-mono">#${c.CaseID}</span></td>
+      <td>${statusBadge(c.Status)}</td>
+      <td>${c.Location || '—'}</td>
+      <td>${progressBar(c.Progress_Pct)}</td>
+      <td>${c.OfficerName || 'Unassigned'}</td>
+      <td>${trustLabel(c.TrustScore)}</td>
+      <td><div style="display:flex;gap:6px;flex-wrap:wrap">${actions}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+function buildCaseActions(c, role) {
+  let actions = `<button class="btn btn-sm btn-outline" onclick="openCaseDetail(${c.CaseID})">View</button>`;
+  if (role === 'ngo') {
+    if (!c.AssignedOfficer) actions += `<button class="btn btn-sm btn-accent" onclick="openAssignModal(${c.CaseID})">Assign</button>`;
+    if (c.Status !== 'Resolved') actions += `<button class="btn btn-sm btn-outline" onclick="escalateCase(${c.CaseID})">Escalate</button>`;
+  }
+  if (role === 'police' && c.Status !== 'Resolved') {
+    actions += `<button class="btn btn-sm btn-accent" onclick="openUpdateModal(${c.CaseID},${c.Progress_Pct})">Update</button>`;
+    actions += `<button class="btn btn-sm btn-danger" onclick="openFlagModal(${c.CaseID})">Flag</button>`;
+  }
+  if (role === 'survivor') {
+    actions += `<button class="btn btn-sm btn-outline" onclick="openEvidenceModal(${c.CaseID})">Evidence</button>`;
+  }
+  if (role === 'lawyer') {
+    actions += `<button class="btn btn-sm btn-accent" onclick="openConsultModal(${c.CaseID})">Consult</button>`;
+  }
+  return actions;
+}
+
+function filterCases() {
+  const q = document.getElementById('case-search').value.toLowerCase();
+  const st = document.getElementById('case-status-filter').value;
+  const filtered = allCases.filter(c =>
+    (!st || c.Status === st) &&
+    (!q || String(c.CaseID).includes(q) || (c.Location||'').toLowerCase().includes(q))
+  );
+  renderCases(filtered);
+}
+
+// ── Case Detail ───────────────────────────────────────────────────────────────
+async function openCaseDetail(caseID) {
+  currentCaseID = caseID;
+  document.getElementById('detail-title').textContent = 'Case #' + caseID;
+  document.getElementById('detail-body').innerHTML = '<div style="padding:24px;color:var(--text-3)">Loading...</div>';
+  document.getElementById('detail-panel').classList.add('open');
+
+  try {
+    const r = await api('/cases/' + caseID);
+    if (!r.success) { document.getElementById('detail-body').innerHTML = '<div class="alert error" style="margin:20px">'+r.msg+'</div>'; return; }
+    const { case: c, logs, evidence, flags } = r.data;
+
+    // Build timeline dot color
+    const dotColor = (action) => {
+      if (action.includes('Filed')) return 'blue';
+      if (action.includes('Assigned')) return 'blue';
+      if (action.includes('Resolved') || action.includes('→ Resolved')) return 'green';
+      if (action.includes('Flagged')) return 'red';
+      if (action.includes('Escalat')) return 'yellow';
+      return '';
+    };
+
+    let html = `
+      <div class="detail-section">
+        <h4>Case Information</h4>
+        <div class="kv-row"><span class="kv-label">Status</span><span class="kv-value">${statusBadge(c.Status)}</span></div>
+        <div class="kv-row"><span class="kv-label">Location</span><span class="kv-value">${c.Location||'—'}</span></div>
+        <div class="kv-row"><span class="kv-label">Officer</span><span class="kv-value">${c.OfficerName||'Unassigned'}</span></div>
+        <div class="kv-row"><span class="kv-label">Progress</span><span class="kv-value">${progressBar(c.Progress_Pct)}</span></div>
+        <div class="kv-row"><span class="kv-label">Anonymous</span><span class="kv-value">${c.IsAnonymous ? 'Yes' : 'No'}</span></div>
+      </div>
+      <div class="detail-section">
+        <h4>Activity Timeline (${logs.length} entries)</h4>
+        <div class="timeline">
+          ${logs.length ? logs.map(l => `
+            <div class="tl-item">
+              <div class="tl-dot ${dotColor(l.Action)}"></div>
+              <div class="tl-content">
+                <div class="tl-action">${l.Action}</div>
+                <div class="tl-note">${l.Note||''}</div>
+                <div class="tl-meta">${l.ActorRole ? l.ActorRole.toUpperCase() : ''} &middot; ${formatDate(l.LogDate)}</div>
+              </div>
+            </div>`).join('') : '<div style="color:var(--text-3);font-size:13px">No log entries yet.</div>'}
+        </div>
+      </div>
+      <div class="detail-section">
+        <h4>Evidence (${evidence.length} files)</h4>
+        ${evidence.length ? evidence.map(e => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-soft)">
+            <div>
+              <div style="font-size:13px;font-weight:500">${e.FileName}</div>
+              <div style="font-size:11px;color:var(--text-3)">${e.Description||''} &middot; ${(e.FileSize/1024).toFixed(1)} KB &middot; ${formatDate(e.UploadDate)}</div>
+            </div>
+            <a href="/api/evidence/download/${e.EvidenceID}" target="_blank" class="btn btn-sm btn-outline">Download</a>
+          </div>`).join('') : '<div style="color:var(--text-3);font-size:13px">No evidence uploaded.</div>'}
+      </div>`;
+
+    if (flags.length) {
+      html += `<div class="detail-section">
+        <h4>Spam Flags (${flags.length})</h4>
+        ${flags.map(f => `<div style="padding:8px 0;border-bottom:1px solid var(--border-soft)">
+          <div style="font-size:13px;color:var(--red)">${f.Reason}</div>
+          <div style="font-size:11px;color:var(--text-3)">By ${f.OfficerName} &middot; ${formatDate(f.FlagDate)}</div>
+        </div>`).join('')}
+      </div>`;
+    }
+
+    document.getElementById('detail-body').innerHTML = html;
+  } catch { document.getElementById('detail-body').innerHTML = '<div class="alert error" style="margin:20px">Failed to load case details.</div>'; }
+}
+
+function closePanel() { document.getElementById('detail-panel').classList.remove('open'); }
+
+// ── Analytics ─────────────────────────────────────────────────────────────────
+async function loadAnalytics() {
+  try {
+    const r = await api('/analytics/dashboard');
+    if (!r.success) return;
+    const d = r.data;
+    document.getElementById('analytics-stats').innerHTML = `
+      <div class="stat-card"><div class="stat-label">Total Cases</div><div class="stat-value">${d.total||0}</div></div>
+      <div class="stat-card yellow"><div class="stat-label">Pending</div><div class="stat-value">${d.pending||0}</div></div>
+      <div class="stat-card accent"><div class="stat-label">Investigating</div><div class="stat-value">${d.investigating||0}</div></div>
+      <div class="stat-card green"><div class="stat-label">Resolved</div><div class="stat-value">${d.resolved||0}</div></div>
+      <div class="stat-card"><div class="stat-label">Survivors</div><div class="stat-value">${d.survivors||0}</div></div>
+      <div class="stat-card red"><div class="stat-label">Total Flags</div><div class="stat-value">${d.flags||0}</div></div>
+      <div class="stat-card ${(d.avgTrust||0)>=60?'green':'yellow'}"><div class="stat-label">Avg Trust</div><div class="stat-value">${d.avgTrust||0}</div></div>`;
+
+    let extra = '';
+    if (d.topOfficers && d.topOfficers.length) {
+      extra += `<div class="card"><div class="card-header"><h3>Officer Performance</h3></div>
+        <div class="table-wrap"><table>
+        <thead><tr><th>Officer</th><th>Badge</th><th>Total Cases</th><th>Resolved</th></tr></thead>
+        <tbody>${d.topOfficers.map(o => `<tr>
+          <td>${o.Name}</td><td class="td-mono">${o.BadgeNumber}</td>
+          <td>${o.caseCount}</td><td>${o.resolved}</td>
+        </tr>`).join('')}</tbody></table></div></div>`;
+    }
+    if (d.recentFlags && d.recentFlags.length) {
+      extra += `<div class="card"><div class="card-header"><h3>Recent Spam Flags</h3></div>
+        <div class="table-wrap"><table>
+        <thead><tr><th>Case ID</th><th>Reason</th><th>Officer</th><th>Survivor Trust</th><th>Date</th></tr></thead>
+        <tbody>${d.recentFlags.map(f => `<tr>
+          <td class="td-mono">#${f.CaseID}</td><td>${f.Reason}</td>
+          <td>${f.OfficerName}</td><td>${trustLabel(f.TrustScore)}</td>
+          <td>${formatDate(f.FlagDate)}</td>
+        </tr>`).join('')}</tbody></table></div></div>`;
+    }
+    document.getElementById('analytics-extra').innerHTML = extra;
+  } catch { document.getElementById('analytics-extra').innerHTML = '<div class="alert error">Failed to load analytics</div>'; }
+}
+
+// ── Audit ─────────────────────────────────────────────────────────────────────
+async function loadAudit() {
+  document.getElementById('audit-content').innerHTML = '<div style="color:var(--text-3);font-size:13px">Loading audit data...</div>';
+  try {
+    const r = await api('/analytics/audit');
+    if (!r.success) { document.getElementById('audit-content').innerHTML = '<div class="alert error">'+r.msg+'</div>'; return; }
+    const d = r.data;
+    let html = '';
+
+    html += `<div class="card"><div class="card-header"><h3>Unassigned Cases (${d.unassigned.length})</h3>
+      <button class="btn btn-sm btn-accent" onclick="loadOfficersForAssign()">Batch Assign</button></div>
+      <div class="table-wrap"><table>
+      <thead><tr><th>Case ID</th><th>Location</th><th>Status</th><th>Progress</th><th>Action</th></tr></thead>
+      <tbody>${d.unassigned.map(c => `<tr class="${c.Progress_Pct<10?'row-danger':'row-warn'}">
+        <td class="td-mono">#${c.CaseID}</td><td>${c.Location}</td>
+        <td>${statusBadge(c.Status)}</td><td>${progressBar(c.Progress_Pct)}</td>
+        <td><button class="btn btn-sm btn-accent" onclick="openAssignModal(${c.CaseID})">Assign</button></td>
+      </tr>`).join('')}</tbody></table></div></div>`;
+
+    html += `<div class="card"><div class="card-header"><h3>Stalled Investigations (${d.stalled.length})</h3></div>
+      <div class="table-wrap"><table>
+      <thead><tr><th>Case ID</th><th>Location</th><th>Officer</th><th>Progress</th><th>Action</th></tr></thead>
+      <tbody>${d.stalled.map(c => `<tr class="row-warn">
+        <td class="td-mono">#${c.CaseID}</td><td>${c.Location}</td>
+        <td>${c.OfficerName||'—'}</td><td>${progressBar(c.Progress_Pct)}</td>
+        <td><button class="btn btn-sm btn-outline" onclick="escalateCase(${c.CaseID})">Escalate</button></td>
+      </tr>`).join('')}</tbody></table></div></div>`;
+
+    html += `<div class="card"><div class="card-header"><h3>High-Risk Survivors (Multiple Flags)</h3></div>
+      <div class="table-wrap"><table>
+      <thead><tr><th>Survivor ID</th><th>Trust Score</th><th>Flag Count</th></tr></thead>
+      <tbody>${d.highFlags.map(s => `<tr class="row-danger">
+        <td class="td-mono">#${s.SurvivorID}</td>
+        <td>${trustLabel(s.TrustScore)}</td><td>${s.flagCount}</td>
+      </tr>`).join('')}</tbody></table></div></div>`;
+
+    html += `<div class="card"><div class="card-header"><h3>Officer Workload</h3></div>
+      <div class="table-wrap"><table>
+      <thead><tr><th>Officer</th><th>Badge</th><th>Active Cases</th><th>Resolved</th></tr></thead>
+      <tbody>${d.officerLoad.map(o => `<tr>
+        <td>${o.Name}</td><td class="td-mono">${o.BadgeNumber}</td>
+        <td>${o.activeLoad||0}</td><td>${o.resolved||0}</td>
+      </tr>`).join('')}</tbody></table></div></div>`;
+
+    document.getElementById('audit-content').innerHTML = html;
+  } catch(e) { document.getElementById('audit-content').innerHTML = '<div class="alert error">Failed to load audit</div>'; }
+}
+
+// ── Modals ────────────────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function openAssignModal(caseID) {
+  document.getElementById('assign-case-id').value = caseID;
+  document.getElementById('assign-alert').innerHTML = '';
+  openModal('modal-assign');
+  loadOfficersForAssign();
+}
+
+async function loadOfficersForAssign() {
+  const sel = document.getElementById('assign-officer-sel');
+  sel.innerHTML = '<option value="">Loading...</option>';
+  const r = await api('/analytics/officers');
+  if (!r.success) { sel.innerHTML = '<option value="">Failed to load</option>'; return; }
+  sel.innerHTML = '<option value="">Select an officer...</option>' +
+    r.data.map(o => `<option value="${o.BadgeNumber}">${o.Name} (Badge ${o.BadgeNumber}) — ${o.activeCases} active</option>`).join('');
+}
+
+async function submitAssign() {
+  const caseID = document.getElementById('assign-case-id').value;
+  const badgeNumber = document.getElementById('assign-officer-sel').value;
+  if (!badgeNumber) { showModalAlert('assign-alert', 'Select an officer', 'error'); return; }
+  const r = await api('/cases/assign', 'POST', { caseID: +caseID, badgeNumber });
+  if (r.success) {
+    closeModal('modal-assign');
+    toast(`Officer assigned to Case #${caseID}`, 'success');
+    loadCases();
+  } else {
+    showModalAlert('assign-alert', r.msg, 'error');
+  }
+}
+
+function openUpdateModal(caseID, progress) {
+  document.getElementById('update-case-id').value = caseID;
+  document.getElementById('update-progress').value = progress || 20;
+  document.getElementById('update-note').value = '';
+  document.getElementById('update-alert').innerHTML = '';
+  openModal('modal-update');
+}
+
+async function submitUpdate() {
+  const caseID = document.getElementById('update-case-id').value;
+  const status = document.getElementById('update-status-sel').value;
+  const progress = document.getElementById('update-progress').value;
+  const note = document.getElementById('update-note').value;
+  const r = await api('/cases/update', 'POST', { caseID: +caseID, status, progress: +progress, note });
+  if (r.success) {
+    closeModal('modal-update');
+    toast(`Case #${caseID} updated to ${status}`, 'success');
+    loadCases();
+  } else showModalAlert('update-alert', r.msg, 'error');
+}
+
+function openFlagModal(caseID) {
+  document.getElementById('flag-case-id').value = caseID;
+  document.getElementById('flag-reason').value = '';
+  document.getElementById('flag-alert').innerHTML = '';
+  openModal('modal-flag');
+}
+
+async function submitFlag() {
+  const caseID = document.getElementById('flag-case-id').value;
+  const reason = document.getElementById('flag-reason').value.trim();
+  if (!reason) { showModalAlert('flag-alert', 'Reason is required', 'error'); return; }
+  const r = await api('/cases/flag', 'POST', { caseID: +caseID, reason });
+  if (r.success) {
+    closeModal('modal-flag');
+    toast(`Flagged. Trust score: ${r.data.trustBefore} → ${r.data.trustAfter} (trigger fired)`, 'info');
+    loadCases();
+  } else showModalAlert('flag-alert', r.msg, 'error');
+}
+
+async function submitFileCase() {
+  const location = document.getElementById('fc-location').value.trim();
+  const anonymous = document.getElementById('fc-anon').checked;
+  if (!location) { showModalAlert('file-alert', 'Location is required', 'error'); return; }
+  const r = await api('/cases/file', 'POST', { location, anonymous });
+  if (r.success) {
+    closeModal('modal-file-case');
+    document.getElementById('fc-location').value = '';
+    toast(`Case #${r.data.caseID} filed successfully`, 'success');
+    loadCases();
+  } else showModalAlert('file-alert', r.msg, 'error');
+}
+
+function openEvidenceModal(caseID) {
+  document.getElementById('ev-case-id').value = caseID;
+  document.getElementById('ev-desc').value = '';
+  document.getElementById('ev-file').value = '';
+  document.getElementById('ev-file-name').textContent = '';
+  document.getElementById('evidence-alert').innerHTML = '';
+  openModal('modal-evidence');
+}
+
+document.getElementById('ev-file').addEventListener('change', function() {
+  document.getElementById('ev-file-name').textContent = this.files[0]?.name || '';
+});
+
+async function submitEvidence() {
+  const caseID = document.getElementById('ev-case-id').value;
+  const desc = document.getElementById('ev-desc').value;
+  const file = document.getElementById('ev-file').files[0];
+  if (!file) { showModalAlert('evidence-alert', 'Select a file', 'error'); return; }
+  const fd = new FormData();
+  fd.append('caseID', caseID);
+  fd.append('description', desc);
+  fd.append('file', file);
+  const r = await api('/evidence/upload', 'POST', null, fd);
+  if (r.success) {
+    closeModal('modal-evidence');
+    toast('Evidence uploaded to Case #' + caseID, 'success');
+  } else showModalAlert('evidence-alert', r.msg, 'error');
+}
+
+function openConsultModal(caseID) {
+  document.getElementById('consult-case-id').value = caseID;
+  document.getElementById('consult-remarks').value = '';
+  document.getElementById('consult-alert').innerHTML = '';
+  openModal('modal-consult');
+}
+
+async function submitConsult() {
+  const caseID = document.getElementById('consult-case-id').value;
+  const remarks = document.getElementById('consult-remarks').value.trim();
+  if (!remarks) { showModalAlert('consult-alert', 'Remarks required', 'error'); return; }
+  const r = await api('/cases/consult', 'POST', { caseID: +caseID, remarks });
+  if (r.success) { closeModal('modal-consult'); toast('Consultation recorded', 'success'); }
+  else showModalAlert('consult-alert', r.msg, 'error');
+}
+
+async function escalateCase(caseID) {
+  const r = await api('/cases/escalate', 'POST', { caseID, note: 'Escalated via audit dashboard' });
+  if (r.success) toast(`Case #${caseID} escalated`, 'success');
+  else toast(r.msg, 'error');
+}
+
+function showModalAlert(id, msg, type) {
+  document.getElementById(id).innerHTML = `<div class="alert ${type}">${msg}</div>`;
+}
+
+// ── Transactions ──────────────────────────────────────────────────────────────
+async function txnAssign() {
+  const caseID = document.getElementById('t1-case').value;
+  const badgeNumber = document.getElementById('t1-badge').value;
+  if (!caseID || !badgeNumber) { toast('Case ID and badge required', 'error'); return; }
+  const r = await api('/cases/assign', 'POST', { caseID: +caseID, badgeNumber });
+  if (r.data) { r.data._caseID = caseID; r.data._badgeNumber = badgeNumber; }
+  showTxnResult('t1-result', r);
+}
+
+async function txnFlag() {
+  const caseID = document.getElementById('t2-case').value;
+  const reason = document.getElementById('t2-reason').value;
+  if (!caseID) { toast('Case ID required', 'error'); return; }
+  const r = await api('/cases/flag', 'POST', { caseID: +caseID, reason: reason || 'Transaction test' });
+  if (r.data) { r.data._caseID = caseID; r.data._reason = reason || 'Transaction test'; }
+  showTxnResult('t2-result', r);
+}
+
+async function txnRollback() {
+  const caseID = document.getElementById('t3-case').value;
+  if (!caseID) { toast('Case ID required', 'error'); return; }
+  const r = await api('/txn/rollback-demo', 'POST', { caseID });
+  showTxnResult('t3-result', r);
+}
+
+async function txnConflict(mode) {
+  const caseID = document.getElementById('t4-case').value;
+  if (!caseID) { toast('Case ID required', 'error'); return; }
+  const endpoint = mode === 'locked' ? '/txn/conflict-locked' : '/txn/conflict-demo';
+  const [r1, r2] = await Promise.all([
+    api(endpoint, 'POST', { caseID, label: 'Txn-A' }),
+    api(endpoint, 'POST', { caseID, label: 'Txn-B' })
+  ]);
+  showTxnResult('t4-result', { success: true, data: { A: r1, B: r2, mode } });
+}
+
+function showTxnResult(id, data) {
+  const el = document.getElementById(id);
+  el.classList.add('show');
+  el.innerHTML = formatTxnSummary(id, data);
+}
+
+function formatTxnSummary(id, data) {
+  const ok = data.success !== false;
+  const iconOk  = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;display:inline;vertical-align:middle;stroke:var(--green);fill:none;stroke-width:2.5"><polyline points="20 6 9 17 4 12"/></svg>`;
+  const iconErr = `<svg viewBox="0 0 24 24" style="width:14px;height:14px;display:inline;vertical-align:middle;stroke:var(--red);fill:none;stroke-width:2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+  const iconInfo= `<svg viewBox="0 0 24 24" style="width:14px;height:14px;display:inline;vertical-align:middle;stroke:var(--yellow);fill:none;stroke-width:2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+
+  const row = (label, val, color='') =>
+    `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border-soft)">
+      <span style="color:var(--text-3);font-size:11px">${label}</span>
+      <span style="font-size:12px;font-weight:600;${color?'color:'+color:''}">${val}</span>
+    </div>`;
+
+  const header = (icon, text, sub='') =>
+    `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      ${icon}
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--text-1)">${text}</div>
+        ${sub ? `<div style="font-size:11px;color:var(--text-3);margin-top:2px">${sub}</div>` : ''}
+      </div>
+    </div>`;
+
+  /* ── T1: Assign ── */
+  if (id === 't1-result') {
+    const d = data.data || {};
+    const cid = d.caseID || d._caseID || d.CaseID || '–';
+    const badge = d.badgeNumber || d._badgeNumber || d.BadgeNumber || '–';
+    if (!ok) return header(iconErr, 'Assignment Failed', data.msg || 'Unknown error');
+    return header(iconOk, `T1 Executed — Case Assigned`, `Case #${cid} → Officer ${badge}`) +
+      row('Case ID',     cid) +
+      row('Assigned To', badge) +
+      row('Status',      'Under Investigation', 'var(--green)');
+  }
+
+  /* ── T2: Flag ── */
+  if (id === 't2-result') {
+    const d = data.data || {};
+    const cid    = d._caseID   || '–';
+    const reason = d._reason   || '–';
+    const tBefore= d.trustBefore != null ? d.trustBefore : '–';
+    const tAfter = d.trustAfter  != null ? d.trustAfter  : '–';
+    const deducted = d.deducted  != null ? d.deducted    : '–';
+    if (!ok) return header(iconErr, 'Flag Transaction Failed', data.msg || 'Unknown error');
+    return header(iconOk, `T2 Executed — Case Flagged`, `Case #${cid} flagged · trigger fired inside transaction`) +
+      row('Case ID',        cid) +
+      row('Flag Reason',    reason) +
+      row('Trust Before',   tBefore) +
+      row('Trust After',    tAfter,   'var(--yellow)') +
+      row('Points Deducted',deducted, 'var(--red)') +
+      row('Committed',      'Yes',    'var(--green)');
+  }
+
+  /* ── T3: Rollback ── */
+  if (id === 't3-result') {
+    const d = data.data || {};
+    const before = d.before || {};
+    const during = d.during || {};
+    const after  = d.after  || {};
+    if (!ok) return header(iconErr, 'Rollback Demo Failed', data.msg || 'Unknown error');
+    return header(iconInfo, `T3 Executed — Transaction Rolled Back`, data.msg || 'No changes persisted to database') +
+      row('Case ID',              before.CaseID    || '–') +
+      row('Status Before',        before.Status    || '–') +
+      row('Progress Before',      before.Progress_Pct != null ? before.Progress_Pct+'%' : '–') +
+      `<div style="margin:6px 0;padding:6px 10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:4px">
+        <div style="font-size:10px;font-weight:700;color:var(--red);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">⚡ Inside Transaction (before rollback)</div>` +
+      row('Status During',        during.Status   || '–', 'var(--red)') +
+      row('Progress During',      during.Progress_Pct != null ? during.Progress_Pct+'%' : '–', 'var(--red)') +
+      `</div>` +
+      row('Status After Rollback',  after.Status    || '–', 'var(--green)') +
+      row('Progress After Rollback',after.Progress_Pct != null ? after.Progress_Pct+'%' : '–', 'var(--green)') +
+      `<div style="margin-top:8px;padding:7px 10px;background:var(--yellow-dim);border:1px solid rgba(234,179,8,.3);border-radius:4px;font-size:11px;color:var(--yellow)">
+        ⚠ Rollback confirmed — before = after (no net change)
+      </div>`;
+  }
+
+  /* ── T4: Conflict ── */
+  if (id === 't4-result') {
+    const d = data.data || {};
+    const A = d.A || {}, B = d.B || {};
+    const mode = d.mode || 'unknown';
+    const locked = mode === 'locked';
+    const modeLabel = locked
+      ? `<span style="color:var(--green)">WITH FOR UPDATE (serialized)</span>`
+      : `<span style="color:var(--red)">WITHOUT LOCK (lost update risk)</span>`;
+    return header(locked ? iconOk : iconErr,
+      `T4 Executed — Concurrent Update (${locked?'Locked':'Unlocked'})`,
+      `Two transactions ran simultaneously`) +
+      `<div style="margin-bottom:8px;font-size:11px;color:var(--text-3)">Mode: ${modeLabel}</div>` +
+      `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:8px">
+          <div style="font-size:10px;font-weight:700;color:var(--text-3);margin-bottom:6px">TXN-A</div>
+          ${row('Result', A.success ? 'Success':'Failed', A.success?'var(--green)':'var(--red)')}
+          ${row('Before', A.data?.before != null ? A.data.before+'%' : '–')}
+          ${row('Written', A.data?.written != null ? A.data.written+'%' : (A.msg||'–'), A.success?'var(--green)':'var(--red)')}
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:8px">
+          <div style="font-size:10px;font-weight:700;color:var(--text-3);margin-bottom:6px">TXN-B</div>
+          ${row('Result', B.success ? 'Success':'Failed', B.success?'var(--green)':'var(--red)')}
+          ${row('Before', B.data?.before != null ? B.data.before+'%' : '–')}
+          ${row('Written', B.data?.written != null ? B.data.written+'%' : (B.msg||'–'), B.success?'var(--green)':'var(--red)')}
+        </div>
+      </div>
+      <div style="margin-top:8px;padding:7px 10px;background:${locked?'var(--green-dim)':'var(--red-dim)'};border:1px solid ${locked?'rgba(34,197,94,.3)':'rgba(239,68,68,.3)'};border-radius:4px;font-size:11px;color:${locked?'var(--green)':'var(--red)'}">
+        ${locked ? '✓ Serialized correctly — no lost updates' : '⚠ Without lock — one update may have overwritten the other'}
+      </div>`;
+  }
+
+  /* ── fallback ── */
+  return `<span style="color:var(--${ok?'green':'red'})">${ok ? iconOk : iconErr} ${data.msg || (ok ? 'Operation completed' : 'Operation failed')}</span>`;
+}
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+async function loadNotifications() {
+  try {
+    const r = await api('/notifications');
+    if (!r.success) return;
+    const list = document.getElementById('notif-list');
+    const unread = r.data.filter(n => !n.IsRead);
+    if (unread.length) document.getElementById('notif-dot').classList.add('show');
+    if (!r.data.length) { list.innerHTML = '<div class="notif-empty">No notifications</div>'; return; }
+    list.innerHTML = r.data.map(n => `
+      <div class="notif-item ${n.IsRead?'':'unread'}" onclick="markRead(${n.NotifID},this)">
+        ${n.Message}
+        <div class="notif-time">${formatDate(n.CreatedAt)}</div>
+      </div>`).join('');
+  } catch {}
+}
+
+async function markRead(id, el) {
+  await api('/notifications/'+id+'/read', 'PATCH');
+  el.classList.remove('unread');
+}
+
+function toggleNotifPanel() {
+  const p = document.getElementById('notif-panel');
+  p.classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#notif-toggle') && !e.target.closest('#notif-panel')) {
+    document.getElementById('notif-panel').classList.remove('open');
+  }
+});
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function statusBadge(s) {
+  const cls = s === 'Pending Action' ? 'pending' : s === 'Under Investigation' ? 'investigating' : 'resolved';
+  const label = s === 'Pending Action' ? 'Pending' : s === 'Under Investigation' ? 'Investigating' : 'Resolved';
+  return `<span class="status ${cls}">${label}</span>`;
+}
+
+function progressBar(pct) {
+  const p = pct || 0;
+  return `<div class="prog-wrap">
+    <div class="prog-bar"><div class="prog-fill ${p>=100?'full':''}" style="width:${p}%"></div></div>
+    <span class="prog-pct">${p}%</span>
+  </div>`;
+}
+
+function trustLabel(score) {
+  if (score == null) return '—';
+  const cls = score >= 60 ? 'high' : score > 0 ? 'mid' : 'low';
+  return `<span class="trust ${cls}">${score}</span>`;
+}
+
+function formatDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function toast(msg, type = 'info') {
+  const c = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<div class="toast-dot"></div>${msg}`;
+  c.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 3500);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+(function init() {
+  const t = localStorage.getItem('jc_token');
+  const u = localStorage.getItem('jc_user');
+  if (t && u) {
+    token = t;
+    user = JSON.parse(u);
+    bootApp();
+  }
+})();
+</script>
+</body>
+</html>
